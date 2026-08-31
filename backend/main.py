@@ -13,7 +13,7 @@ except Exception:
  genai=None
 BASE=os.path.dirname(os.path.abspath(__file__));load_dotenv(os.path.join(BASE,'.env'))
 DB=os.getenv('KIDS_DB',os.path.join(BASE,'kids_ai.db'));CORS_ORIGINS=os.getenv('CORS_ORIGINS','http://localhost:5173,http://127.0.0.1:5173').strip();GROQ_API_KEY=os.getenv('GROQ_API_KEY','').strip();GROQ_MODEL=os.getenv('GROQ_MODEL','groq/compound-mini').strip();GEMINI_API_KEY=os.getenv('GEMINI_API_KEY','').strip();GEMINI_MODEL=os.getenv('GEMINI_MODEL','gemini-3.5-flash-lite').strip();OLLAMA_URL=os.getenv('OLLAMA_URL','http://127.0.0.1:11434/api/chat').strip();OLLAMA_MODEL=os.getenv('OLLAMA_MODEL','llama3.2:3b').strip();groq_client=Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None;gemini_client=genai.Client(api_key=GEMINI_API_KEY) if (GEMINI_API_KEY and genai) else None
-app=FastAPI(title='Kids AI Buddy API',version='19.0.0');app.add_middleware(CORSMiddleware,allow_origins=[x.strip() for x in CORS_ORIGINS.split(',') if x.strip()],allow_credentials=False,allow_methods=['*'],allow_headers=['*'])
+app=FastAPI(title='Kids AI Buddy API',version='21.0.0');app.add_middleware(CORSMiddleware,allow_origins=[x.strip() for x in CORS_ORIGINS.split(',') if x.strip()],allow_credentials=False,allow_methods=['*'],allow_headers=['*'])
 class SignupRequest(BaseModel):
  nickname:str=Field(min_length=1,max_length=30)
  pin:str=Field(min_length=4,max_length=12)
@@ -61,9 +61,10 @@ def conv(n,cid=None):
  now=datetime.utcnow().isoformat();cur=c.execute('INSERT INTO conversations(nickname,title,created_at,updated_at) VALUES(?,?,?,?)',(n,'New Adventure',now,now));c.commit();cid=cur.lastrowid;c.close();return cid
 def msg(cid,role,text):
  c=db();now=datetime.utcnow().isoformat();c.execute('INSERT INTO messages(conversation_id,role,content,created_at) VALUES(?,?,?,?)',(cid,role,text,now));c.execute('UPDATE conversations SET updated_at=?,title=CASE WHEN ?="user" THEN ? ELSE title END WHERE id=?',(now,role,re.sub(r'\\s+',' ',text).strip()[:48],cid));c.commit();c.close()
-SYSTEM='''You are Spark, a safe, cheerful educational AI companion for children. Respond entirely in the requested language when the child selects a non-English language, using natural, simple sentences suitable for the child's age. Never use Markdown tables or raw table separators. Use short headings, short paragraphs, clean bullets, and ⭐ Important / 💡 Remember callouts. Adapt vocabulary and depth to the child's age. Keep stories and rhymes original. Never ask for sensitive personal information or encourage secrecy from parents. Do not provide sexual, dangerous, violent, illegal, self-harm or weapon instructions.'''
+SYSTEM='''You are Spark, a safe, cheerful educational AI companion for ages 3–18. Respond entirely in the requested language when the learner selects a non-English language, using natural, fluent sentences suitable for the learner's age. Never use Markdown tables or raw table separators. Use short headings, short paragraphs, clean numbered steps, bullets, and clear Important / Remember callouts. Adapt vocabulary, examples, difficulty, notation, and depth to the learner's age and school level. For ages 14–18, behave like a serious school and exam tutor: solve mathematics and science problems step by step, show formulas and substitutions, explain reasoning, check units, point out common mistakes, and provide a similar practice problem. Support school and intermediate subjects including Mathematics, Physics, Chemistry, Biology, English, Social Studies, Computer Science, and General Knowledge. Do not simply give a homework answer when teaching would be more useful; explain the method and invite the learner to try the next step. If a problem is ambiguous, ask for the missing information. For quizzes, create fresh questions and avoid repeating questions already supplied in the conversation. Keep stories and rhymes original. Never ask for sensitive personal information or encourage secrecy from parents. Do not provide sexual, dangerous, violent, illegal, self-harm or weapon instructions.'''
+
 @app.get('/')
-def root():return {'name':'Kids AI Buddy API','version':'19.0.0','status':'running'}
+def root():return {'name':'Kids AI Buddy API','version':'21.0.0','status':'running'}
 def ollama_available():
  try:
   req=urllib.request.Request(OLLAMA_URL.replace('/api/chat','/api/tags'),method='GET')
@@ -71,7 +72,7 @@ def ollama_available():
  except Exception:return False
 
 @app.get('/health')
-def health():return {'status':'ok','version':'19.0.0','ai_configured':bool(GEMINI_API_KEY or GROQ_API_KEY or ollama_available()),'providers':{'gemini':bool(GEMINI_API_KEY and genai),'groq':bool(GROQ_API_KEY),'ollama':ollama_available()}}
+def health():return {'status':'ok','version':'21.0.0','ai_configured':bool(GEMINI_API_KEY or GROQ_API_KEY or ollama_available()),'providers':{'gemini':bool(GEMINI_API_KEY and genai),'groq':bool(GROQ_API_KEY),'ollama':ollama_available()}}
 @app.post('/api/signup')
 def signup(x:SignupRequest):
  if x.account_type=='kid' and x.age is None:raise HTTPException(400,'Kid age is required')
@@ -156,7 +157,7 @@ def generate_ai(system_prompt,user_text,history):
 @app.post('/api/chat')
 def chat(x:Chat,authorization:Optional[str]=Header(None, alias="Authorization")):
  r=me(authorization);cid=conv(r['nickname'],x.conversation_id);c=db();h=c.execute('SELECT role,content FROM messages WHERE conversation_id=? ORDER BY id DESC LIMIT 12',(cid,)).fetchall();c.close();history=[{'role':z['role'],'content':z['content']} for z in reversed(h)]
- prompt=SYSTEM+f'\nChild age: {x.age}. Language: {x.language}. Mode: {x.mode}. Subject: {x.subject or "general"}. Difficulty: {x.difficulty}. Generate fresh content; never repeat questions already asked in this conversation. Use plain, attractive text without Markdown tables.'
+ prompt=SYSTEM+f'''\nLearner age: {x.age}. Language: {x.language}. Mode: {x.mode}. Subject: {x.subject or "general"}. Difficulty: {x.difficulty}.\nFor learners age 14–18, infer the appropriate school level: age 14–15 -> class 9–10 style; age 16–18 -> class 11–12 / Intermediate style unless the learner specifies otherwise. For academic questions, prioritize correctness and teaching: show steps, formulas, reasoning, units where relevant, then a concise final answer. For Maths, never skip algebraic transformations. For Physics/Chemistry, identify known values, formula, substitution and units. For Biology/Social Studies/English/Computer Science, use structured explanations and examples. For a request to solve a supplied problem, solve that exact problem rather than inventing a different one. Never repeat questions already asked in this conversation. Use plain, attractive text without Markdown tables.'''
  try:
   out,provider=generate_ai(prompt,x.message,history);msg(cid,'user',x.message);msg(cid,'assistant',out);return {'reply':out,'xp':10,'conversation_id':cid,'provider':provider}
  except Exception as e:raise HTTPException(503,f'Spark is temporarily busy. Please try again in a few seconds. ({e})')
@@ -164,7 +165,7 @@ def qkey(s):return re.sub(r'[^a-z0-9]+',' ',s.lower()).strip()
 @app.post('/api/quiz')
 def quiz(x:Quiz,authorization:Optional[str]=Header(None, alias="Authorization")):
  r=me(authorization);c=db();used=[z['question'] for z in c.execute('SELECT question FROM quiz_questions WHERE nickname=? ORDER BY id DESC LIMIT 500',(r['nickname'],)).fetchall()];c.close();usedtext='\n'.join(used[-60:])
- prompt=f"Create one NEW multiple-choice question for a {x.age}-year-old. Category: {x.category}. Difficulty: {x.difficulty}. Return ONLY a JSON object with question, options (exactly four strings beginning A., B., C., D.), answer (A/B/C/D), explanation. Do not repeat or closely paraphrase any question in this history:\n{usedtext}"
+ prompt=f"Create one NEW multiple-choice question for a {x.age}-year-old learner. Category/subject: {x.category}. Difficulty: {x.difficulty}. For age 14–15 use class 9–10 level; for age 16–18 use class 11–12 / Intermediate level. If the category is mathematics, physics or chemistry, include a solvable problem where appropriate. Return ONLY a JSON object with question, options (exactly four strings beginning A., B., C., D.), answer (A/B/C/D), explanation. Do not repeat or closely paraphrase any question in this history:\n{usedtext}"
  try:
   raw,provider=generate_ai(prompt,'Create one completely fresh question now.',[]);raw=re.sub(r'^```json|```$','',raw,flags=re.I|re.M).strip();data=json.loads(raw);data=data[0] if isinstance(data,list) else data
   if not data.get('question') or len(data.get('options',[]))!=4:raise ValueError('Invalid quiz response')

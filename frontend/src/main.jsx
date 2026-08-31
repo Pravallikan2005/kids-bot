@@ -4,6 +4,7 @@ import "./styles.css";
 
 const MODES = [
   ["learn","📚","Learn"],
+  ["study","🎓","Study Mode"],
   ["sports","⚽","Sports"],
   ["games","🎯","Games"],
   ["arcade","🎮","Game Arcade"],
@@ -12,12 +13,13 @@ const MODES = [
   ["songs","🎵","Rhymes"],
 ];
 
-const SUBJECTS = [["math","➕","Math"],["science","🔬","Science"],["english","🔤","English"],["gk","🌎","GK"]];
+const SUBJECTS = [["math","➕","Math"],["physics","⚛️","Physics"],["chemistry","🧪","Chemistry"],["biology","🧬","Biology"],["science","🔬","Science"],["english","🔤","English"],["social","🌍","Social Studies"],["computer","💻","Computer Science"],["gk","🌎","GK"]];
 const LANGUAGES = [
   ["en-US","English"],["hi-IN","हिन्दी"],["te-IN","తెలుగు"],["ta-IN","தமிழ்"],["kn-IN","ಕನ್ನಡ"],["ml-IN","മലയാളം"]
 ];
 const QUICK = {
   learn:["Explain fractions","Give me a science fact","Teach me a new English word"],
+  study:["Solve a maths problem step by step","Explain Newton’s laws with examples","Help me understand chemical equations"],
   sports:["Give me a cricket quiz","Teach me football rules","Sports trivia"],
   games:["Give me a fresh riddle","Play a number challenge","Word challenge"],
   arcade:["Start a fresh quiz","Science quiz","Sports quiz"],
@@ -174,7 +176,7 @@ function App() {
     const q=text.trim(); if(!q||loading)return;
     const next=[...messages,{role:"user",content:q}];setMessages(next);setInput("");setLoading(true);setError("");
     try{
-      const d=await api("/api/chat",{method:"POST",body:JSON.stringify({message:q,mode,subject:mode==="learn"?subject:null,difficulty,age:+age||8,language,conversation_id:conversationId})});
+      const d=await api("/api/chat",{method:"POST",body:JSON.stringify({message:q,mode,subject:(mode==="learn"||mode==="study")?subject:null,difficulty,age:+age||8,language,conversation_id:conversationId})});
       setConversationId(d.conversation_id||conversationId);setMessages([...next,{role:"assistant",content:d.reply}]);earn(d.xp||10);loadConversations();
     }catch(e){setError(e.message);setMessages([...next,{role:"assistant",content:"⚠️ Spark couldn't answer right now. Check the error banner above."}]);}
     finally{setLoading(false);}
@@ -182,6 +184,7 @@ function App() {
 
   function openMode(m){
     setMode(m);setMessages([{role:"assistant",content:
+      m==="study"?`🎓 Study Mode is ready for age ${age||8}. I can teach, solve problems step by step, give hints and create practice questions.`:
       m==="games"?"🎯 Games are quick skill challenges!":
       m==="arcade"?"🎮 Game Arcade is a quiz-and-level adventure!":
       `✨ ${m.toUpperCase()} mode is ready! What would you like to do?`}]);
@@ -246,7 +249,7 @@ function App() {
   async function unlockParent(){try{const d=await api("/api/parent",{method:"POST",body:JSON.stringify({pin:parentPin})});setParentData(d);setError("")}catch(e){setError(e.message)}}
 
   if(screen==="auth") return <div className="auth-shell"><div className="auth-card">
-    <div className="fox-big">🦊</div><h1>Kids AI Buddy</h1><div className="v15">FINAL • V9</div><p>Learn • Play • Imagine • Grow 🌈</p>
+    <div className="fox-big">🦊</div><h1>Kids AI Buddy</h1><div className="v15">V21 • STUDY EDITION</div><p>Learn • Play • Imagine • Grow 🌈</p>
     <div className="auth-tabs"><button className={authMode==="signup"?"on":""} onClick={()=>setAuthMode("signup")}>✨ Sign Up</button><button className={authMode==="signin"?"on":""} onClick={()=>setAuthMode("signin")}>🔐 Sign In</button></div>
     <div className="account-choice"><button className={accountType==="kid"?"on":""} onClick={()=>setAccountType("kid")}>🧒 I'm a Kid</button><button className={accountType==="parent"?"on":""} onClick={()=>setAccountType("parent")}>👨‍👩‍👧 I'm a Parent</button></div>
     <input value={name} onChange={e=>setName(e.target.value)} placeholder={accountType==="kid"?"Choose a nickname":"Parent name"}/>
@@ -283,9 +286,10 @@ function App() {
   <section className="content">
   {screen==="home"?<><div className="hero"><div><small>✨ YOUR ADVENTURE HUB</small><h1>Learn. Play. Imagine. Grow!</h1><p>Spark adapts explanations, games and stories to your age and chosen language.</p><button onClick={()=>openMode("learn")}>📚 Start Learning</button><button className="light" onClick={()=>setScreen("arcade")}>🎮 Quiz Arcade</button></div><div className="hero-fox">🦊</div></div>
   <div className="lab"><h2>📚 Learning Lab</h2><p>Choose a subject, challenge level and voice language.</p><div className="chips">{SUBJECTS.map(([id,e,l])=><button className={subject===id?"sel":""} key={id} onClick={()=>setSubject(id)}>{e} {l}</button>)}</div><div className="chips">{["easy","medium","hard"].map(x=><button className={difficulty===x?"sel":""} key={x} onClick={()=>setDifficulty(x)}>{x}</button>)}</div><select value={language} onChange={e=>setLanguage(e.target.value)}>{LANGUAGES.map(x=><option key={x[0]} value={x[0]}>{x[1]}</option>)}</select><select value={selectedVoice} onChange={e=>setSelectedVoice(e.target.value)} title="Choose a voice"><option value="">Best voice</option>{voices.filter(v=>v.lang.toLowerCase().startsWith(language.split("-")[0].toLowerCase())).map(v=><option key={v.name} value={v.name}>{v.name}</option>)}</select></div>
-  <h2 className="section">Explore your world 🌎</h2><div className="cards">{MODES.map(([id,e,l])=><button className="card" key={id} onClick={()=>openMode(id)}><span>{e}</span><b>{l}</b><small>{id==="games"?"Skill practice":id==="arcade"?"Quiz adventures":id==="songs"?"Original rhymes":id==="stories"?"Animated story ideas":id==="sports"?"Sports challenges":id==="learn"?"Age-based lessons":"Creative studio"}</small></button>)}</div>
+  <div className="study-lab"><div className="study-head"><div><span className="study-kicker">🎓 SMART STUDY LAB</span><h2>Study smarter with Spark</h2><p>For ages 14–18, Spark can explain concepts, solve problems step by step, give hints, create practice questions and prepare you for exams.</p></div><div className="study-level">Age {age||8}<small>{(+age||8)>=16?"Intermediate / 11–12":"School learning"}</small></div></div><div className="chips study-subjects">{SUBJECTS.map(([id,e,l])=><button className={subject===id?"sel":""} key={id} onClick={()=>setSubject(id)}>{e} {l}</button>)}</div><div className="study-actions"><button onClick={()=>{setMode("study");sendMessage(`Teach me ${subject} at my age level. Start with the key idea, then give a simple example, common mistake, and one practice question.`)}}>📖 Learn a concept</button><button onClick={()=>{setMode("study");sendMessage(`Give me a ${difficulty} ${subject} problem suitable for my age, then wait for my answer. Do not reveal the final answer until I ask for a hint or solution.`)}}>🧩 Practice</button><button onClick={()=>{setMode("study");sendMessage(`Help me solve my ${subject} homework step by step. Ask for the exact problem if I have not provided it.`)}}>✏️ Homework help</button><button onClick={()=>generateQuiz(subject)}>📝 Subject quiz</button></div></div>
+  <h2 className="section">Explore your world 🌎</h2><div className="cards">{MODES.map(([id,e,l])=><button className="card" key={id} onClick={()=>openMode(id)}><span>{e}</span><b>{l}</b><small>{id==="games"?"Skill practice":id==="arcade"?"Quiz adventures":id==="songs"?"Original rhymes":id==="stories"?"Animated story ideas":id==="sports"?"Sports challenges":id==="learn"?"Age-based lessons":id==="study"?"School & exam help":"Creative studio"}</small></button>)}</div>
   <div className="challenge"><span>🎮</span><div><b>Games and Arcade are different!</b><small>Games = quick practice. Arcade = quiz adventures with options and levels.</small></div><button onClick={()=>setScreen("arcade")}>PLAY →</button></div></>
-  :<div className="chat"><div className="chat-head"><b>🟢 Spark</b><span>{mode} • Age {age||8}</span><select value={language} onChange={e=>setLanguage(e.target.value)}>{LANGUAGES.map(x=><option key={x[0]} value={x[0]}>{x[1]}</option>)}</select><select value={selectedVoice} onChange={e=>setSelectedVoice(e.target.value)} title="Choose a voice"><option value="">Best voice</option>{voices.filter(v=>v.lang.toLowerCase().startsWith(language.split("-")[0].toLowerCase())).map(v=><option key={v.name} value={v.name}>{v.name}</option>)}</select><button onClick={()=>sendMessage("Give me one creative drawing idea. Format it with a title, what to draw, 4 simple steps, colours, and one fun tip. Keep it neat and child-friendly. Do not use tables.")}>🖍️ Drawing Idea</button><button onClick={()=>setScreen("home")}>🏠 Home</button></div>{error&&<div className="error chat-error">{error}</div>}
+  :<div className="chat"><div className="chat-head"><b>🟢 Spark</b><span>{mode} • Age {age||8}</span><select value={subject} onChange={e=>setSubject(e.target.value)} title="Choose a subject">{SUBJECTS.map(x=><option key={x[0]} value={x[0]}>{x[1]} {x[2]}</option>)}</select><select value={language} onChange={e=>setLanguage(e.target.value)}>{LANGUAGES.map(x=><option key={x[0]} value={x[0]}>{x[1]}</option>)}</select><select value={selectedVoice} onChange={e=>setSelectedVoice(e.target.value)} title="Choose a voice"><option value="">Best voice</option>{voices.filter(v=>v.lang.toLowerCase().startsWith(language.split("-")[0].toLowerCase())).map(v=><option key={v.name} value={v.name}>{v.name}</option>)}</select><button onClick={()=>sendMessage("Give me one creative drawing idea. Format it with a title, what to draw, 4 simple steps, colours, and one fun tip. Keep it neat and child-friendly. Do not use tables.")}>🖍️ Drawing Idea</button><button onClick={()=>setScreen("home")}>🏠 Home</button></div>{error&&<div className="error chat-error">{error}</div>}
   <div className="messages">{messages.map((m,i)=><div className={`row ${m.role}`} key={i}>{m.role==="assistant"&&<span className="mini">🦊</span>}<div className="bubble">{formatAssistantText(m.content)}{m.role==="assistant"&&<div className="speech-tools"><button onClick={()=>speak(m.content)}>▶️ Read</button><button onClick={()=>mode==="songs"?singText(speakableText(m.content)):speak(m.content)}>🎵 Sing (Free)</button><button onClick={pauseSpeech} disabled={speechState!=="playing"}>⏸ Pause</button><button onClick={resumeSpeech} disabled={speechState!=="paused"}>▶ Resume</button><button onClick={stopSpeech}>⏹ Stop</button><button onClick={()=>setRate(Math.max(.6,speechRate-.2))}>🐢</button><button onClick={()=>setRate(1)}>1x</button><button onClick={()=>setRate(Math.min(1.5,speechRate+.2))}>🐇</button></div>}</div>{m.role==="user"&&<span className="mini">🌟</span>}</div>)}{loading&&<div className="row"><span className="mini">🦊</span><div className="bubble">Spark is thinking... ✨</div></div>}</div>
   <div className="quick">{QUICK[mode].map(x=><button key={x} onClick={()=>sendMessage(x)}>{x}</button>)}</div>
   <div className={`voice-status ${listening?"active":""}`}>{listening?<><span className="pulse">🎙️</span><b>Listening...</b><span className="bars">▂▅▇▅▂</span></>:<span>🎤 Tap the mic and speak</span>}</div>
